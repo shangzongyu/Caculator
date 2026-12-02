@@ -1,6 +1,6 @@
 # Caculator 开发约定
 
-Caculator 是用 Go 和 MyGo 原生 UI 实现的桌面计算器。应用、计算引擎和测试目前都在仓库根目录的 `main` 包中。
+Caculator 是用 Go 和 MyGo 原生 UI 实现的桌面计算器。根目录的 `main.go` 只负责启动；计算引擎位于 `internal/calculator`，桌面应用位于 `internal/desktop`，测试与对应源码放在同一目录。
 
 ## 开发命令
 
@@ -21,12 +21,12 @@ Caculator 是用 Go 和 MyGo 原生 UI 实现的桌面计算器。应用、计�
 
 ## 代码入口和行为
 
-- [calculator.go](calculator.go) 管理逐位输入和运算状态。`entry` 保留 `0.`、`12.00` 等编辑状态，内部累加器用 `math/big.Rat` 保存精确值。链式计算直接使用累加器，循环小数和过长结果只在显示时舍入。
+- [internal/calculator/calculator.go](internal/calculator/calculator.go) 管理逐位输入和运算状态，不依赖 MyGo 或多语言词条。`entry` 保留 `0.`、`12.00` 等编辑状态，内部累加器用 `math/big.Rat` 保存精确值。链式计算直接使用累加器，循环小数和过长结果只在显示时舍入。
 - 连续运算按输入顺序进行，`2 + 3 × 4 =` 得到 `20`。等待下一操作数时再按运算符会替换上一个，连续按 `=` 会保留当前结果。除以零时显示对应语言的错误提示，可以用数字或小数点开始下一次输入。
-- [view.go](view.go) 构建显示区和键盘。屏幕按钮和物理键盘通过 `Calculator.Press` 调用同一套输入逻辑。
-- [main.go](main.go) 创建可缩放的窗口。布局变更应检查最小窗口、窄高及宽矮窗口中的长数字、待运算提示和按键。
-- [menu.go](menu.go) 构建系统菜单。界面词条分别放在 [简体中文](locales/zh-Hans.json) 和 [English](locales/en.json) 的目录文件中。改完词条后运行 `mise run generate`，并一起提交生成的 Go 源码。
-- 计算行为变更用 [calculator_test.go](calculator_test.go) 中的按键序列验证。键鼠交互和缩放使用 [view_test.go](view_test.go) 中的 MyGo `ui.NewTester`。
+- [internal/desktop/view.go](internal/desktop/view.go) 构建显示区和键盘，负责将 MyGo 键盘事件转换为 `Calculator.Press` 输入。显示内容通过 `Display`、`Pending` 和 `HasError` 查询，不直接访问计算器内部状态。
+- [main.go](main.go) 调用 `desktop.Run`；[internal/desktop/app.go](internal/desktop/app.go) 创建可缩放的窗口并绑定应用事件。布局变更应检查最小窗口、窄高及宽矮窗口中的长数字、待运算提示和按键。
+- [internal/desktop/appearance.go](internal/desktop/appearance.go) 管理外观配色与偏好保存；[internal/desktop/menu.go](internal/desktop/menu.go) 统一构建系统、外观和语言菜单。界面词条分别放在 [简体中文](locales/zh-Hans.json) 和 [English](locales/en.json) 的目录文件中。改完词条后运行 `mise run generate`，并一起提交生成的 Go 源码。
+- 计算行为变更用 [internal/calculator/calculator_test.go](internal/calculator/calculator_test.go) 中的按键序列验证。键鼠交互和缩放使用 [internal/desktop/view_test.go](internal/desktop/view_test.go) 中的 MyGo `ui.NewTester`；外观偏好保存使用 [internal/desktop/appearance_test.go](internal/desktop/appearance_test.go) 验证。
 
 ## 代码风格
 

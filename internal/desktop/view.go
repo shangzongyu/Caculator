@@ -1,10 +1,11 @@
-package main
+package desktop
 
 import (
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/shangzongyu/Caculator/internal/calculator"
 	"github.com/shangzongyu/Caculator/locales"
 )
 
@@ -28,7 +29,7 @@ const (
 )
 
 type calculatorView struct {
-	calc       Calculator
+	calc       calculator.Calculator
 	appearance int
 }
 
@@ -40,12 +41,12 @@ var (
 		".0=+",
 	}
 	keyNames = map[rune]func(locales.Messages) string{
-		clearKey: locales.Messages.KeyClear, backspaceKey: locales.Messages.KeyBackspace,
+		calculator.ClearKey: locales.Messages.KeyClear, calculator.BackspaceKey: locales.Messages.KeyBackspace,
 		'+': locales.Messages.KeyAdd, '-': locales.Messages.KeySubtract,
 		'*': locales.Messages.KeyMultiply, '/': locales.Messages.KeyDivide,
 		'=': locales.Messages.KeyEquals, '.': locales.Messages.KeyDecimalPoint,
 	}
-	keyFaces = map[rune]string{backspaceKey: "⌫", '-': "−", '*': "×", '/': "÷"}
+	keyFaces = map[rune]string{calculator.BackspaceKey: "⌫", '-': "−", '*': "×", '/': "÷"}
 )
 
 func keyFace(key rune) string {
@@ -64,7 +65,7 @@ func (app *calculatorView) view(c *ui.Context) {
 	spacing := min(scale, 1)
 	padding := windowPadding * spacing
 	ui.Column(c).Fill().Center().Gradient(style.chassisTop, style.chassisBottom, topToBottom).
-		Focusable().AutoFocus().TextCaret(ui.Rect{}).InputMethod(false).HandleInput(app.calc.keyboard).Children(func() {
+		Focusable().AutoFocus().TextCaret(ui.Rect{}).InputMethod(false).HandleInput(app.keyboard).Children(func() {
 		ui.Column(c).Size(width, height).Padding(padding).Gap(sectionGap * spacing).Children(func() {
 			app.display(c, style, width-2*padding, scale, padding)
 			app.keypad(c, style, scale, keyGap*spacing)
@@ -79,12 +80,12 @@ func (app *calculatorView) display(c *ui.Context, style *appearance, width, scal
 	ui.Column(c).Height(displayHeight*scale).Padding(padding/2, padding).Radius(displayRadius*scale).
 		Justify(ui.End).Gradient(style.screenTop, style.screenBottom, topToBottom).Border(borderWidth, style.screenEdge).
 		InsetShadow(0, 2*scale, 6*scale, 0, style.screenEdge).Children(func() {
-		if calc.operator != 0 {
-			pending := formatResult(calc.accumulator) + " " + keyFace(calc.operator)
+		if operand, operator := calc.Pending(); operator != 0 {
+			pending := operand + " " + keyFace(operator)
 			displayLine(c, pending, pendingFontSize*scale, available).TextColor(style.screenMuted)
 		}
 		result, color := calc.Display(), style.screenText
-		if calc.state == showingError {
+		if calc.HasError() {
 			result = locales.In(c.Locale()).CalculationError()
 			color = style.screenError
 		}
@@ -102,8 +103,8 @@ func displayLine(c *ui.Context, text string, size, available float32) ui.Element
 
 func (app *calculatorView) keypad(c *ui.Context, style *appearance, scale, gap float32) {
 	ui.Grid(c).Columns(keypadColumns).GridRows(1 + len(keypadRows)).Grow(1).Gap(gap).Children(func() {
-		app.button(c, style, clearKey, scale).ColumnSpan(keypadColumns - 1)
-		app.button(c, style, backspaceKey, scale)
+		app.button(c, style, calculator.ClearKey, scale).ColumnSpan(keypadColumns - 1)
+		app.button(c, style, calculator.BackspaceKey, scale)
 		for _, row := range keypadRows {
 			for _, key := range row {
 				app.button(c, style, key, scale)
@@ -115,7 +116,7 @@ func (app *calculatorView) keypad(c *ui.Context, style *appearance, scale, gap f
 func (app *calculatorView) button(c *ui.Context, style *appearance, key rune, scale float32) ui.Element {
 	face := keyFace(key)
 	button := ui.ButtonBase(c.Key(string(key))).Center().Radius(keyRadius * scale).FocusRingColor(style.focus).
-		TextCaret(ui.Rect{}).InputMethod(false).HandleInput(app.calc.keyboard)
+		TextCaret(ui.Rect{}).InputMethod(false).HandleInput(app.keyboard)
 	name := face
 	if translate := keyNames[key]; translate != nil {
 		name = translate(locales.In(c.Locale()))
@@ -124,10 +125,10 @@ func (app *calculatorView) button(c *ui.Context, style *appearance, key rune, sc
 
 	colors, size := style.digits, float32(25)
 	switch {
-	case key == clearKey:
+	case key == calculator.ClearKey:
 		colors, size = style.actions, 16
 		face = name
-	case key == backspaceKey || strings.ContainsRune(operatorKeys, key):
+	case key == calculator.BackspaceKey || strings.ContainsRune(calculator.OperatorKeys, key):
 		colors = style.actions
 	case key == '=':
 		colors = style.equals
@@ -165,13 +166,14 @@ func drawKeycap(c *ui.Context, button ui.Element, style *appearance, colors keyC
 	})
 }
 
-func (calc *Calculator) keyboard(event ui.InputEvent) bool {
+func (app *calculatorView) keyboard(event ui.InputEvent) bool {
+	calc := &app.calc
 	switch event.Kind {
 	case ui.InputText:
 		// Use the character the keyboard layout produced, including keypad operators.
 		handled := false
 		for _, key := range event.Text {
-			if strings.ContainsRune("0123456789.="+operatorKeys, key) {
+			if strings.ContainsRune("0123456789.="+calculator.OperatorKeys, key) {
 				calc.Press(key)
 				handled = true
 			}
@@ -185,9 +187,9 @@ func (calc *Calculator) keyboard(event ui.InputEvent) bool {
 		case ui.KeyEnter:
 			calc.Press('=')
 		case ui.KeyEscape:
-			calc.Press(clearKey)
+			calc.Press(calculator.ClearKey)
 		case ui.KeyBackspace:
-			calc.Press(backspaceKey)
+			calc.Press(calculator.BackspaceKey)
 		default:
 			return false
 		}

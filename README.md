@@ -73,15 +73,35 @@ mise run start
 
 macOS 打包会生成应用和 DMG。Apple Silicon 上可用 `open build/darwin-arm64/计算器.app` 打开构建产物。
 
-应用、计算引擎和测试都位于仓库根目录的 `main` 包中：
+### 代码结构
+
+根目录保留启动入口，计算引擎和桌面应用分别放在 `internal/` 下，测试与对应源码放在同一目录：
+
+```text
+main.go
+internal/
+├── calculator/
+│   ├── calculator.go
+│   └── calculator_test.go
+└── desktop/
+    ├── app.go
+    ├── view.go
+    ├── view_test.go
+    ├── appearance.go
+    ├── appearance_test.go
+    └── menu.go
+```
 
 | 文件 | 职责 |
 | --- | --- |
-| [calculator.go](calculator.go) | 输入状态、精确运算与结果格式化 |
-| [view.go](view.go) | 显示区、按键布局与键盘交互 |
-| [appearance.go](appearance.go) | 外观配色、切换与偏好保存 |
-| [main.go](main.go) / [menu.go](menu.go) | 窗口创建与系统菜单 |
+| [main.go](main.go) | 调用 `desktop.Run` 启动应用 |
+| [internal/calculator/calculator.go](internal/calculator/calculator.go) | 输入状态、精确运算与结果格式化，不依赖 UI |
+| [internal/desktop/app.go](internal/desktop/app.go) | 窗口创建与应用事件绑定 |
+| [internal/desktop/view.go](internal/desktop/view.go) | 显示区、按键布局与键盘交互 |
+| [internal/desktop/appearance.go](internal/desktop/appearance.go) | 外观配色、切换与偏好保存 |
+| [internal/desktop/menu.go](internal/desktop/menu.go) | 系统、外观与语言菜单 |
 | [locales/](locales/) | 中英文词条与生成的 Go 访问器 |
-| [calculator_test.go](calculator_test.go) / [view_test.go](view_test.go) / [appearance_test.go](appearance_test.go) | 计算逻辑、界面交互与外观测试 |
+
+依赖方向为 `main → desktop → calculator`。界面通过 `Display`、`Pending` 和 `HasError` 查询显示状态，计算器的内部状态和精确累加器不对外暴露。`locales/`、`resources/` 和 `docs/images/` 保留原位，启动、开发和构建命令不变。
 
 修改 Go 源码后运行 `mise run fmt`、`mise run lint` 和 `mise run test`；涉及窗口启动或打包时，再运行 `mise run build`。修改多语言词条后运行 `mise run generate`，并一起提交生成的源码。更多约定见 [AGENTS.md](AGENTS.md)。

@@ -1,4 +1,4 @@
-package main
+package desktop
 
 import (
 	"runtime"
@@ -21,6 +21,19 @@ func (app *calculatorView) menu(locale string, selectAppearance func(int)) *mygo
 	}
 	items = append(items, app.appearanceMenu(locales.In(locale), selectAppearance), languageMenu(locale, mygo.App.SetLocale))
 	return mygo.NewMenu(items)
+}
+
+func (app *calculatorView) appearanceMenu(messages locales.Messages, selectAppearance func(int)) *mygo.MenuItem {
+	items := make([]*mygo.MenuItem, 0, len(appearances))
+	for index := range appearances {
+		items = append(items, &mygo.MenuItem{
+			Label:   appearances[index].name(messages),
+			Type:    mygo.MenuItemRadio,
+			Checked: index == app.appearance,
+			Click:   func(*mygo.MenuItem, *mygo.Window) { selectAppearance(index) },
+		})
+	}
+	return &mygo.MenuItem{Label: messages.AppearanceMenu(), Submenu: items}
 }
 
 func languageMenu(locale string, selectLanguage func(string)) *mygo.MenuItem {
